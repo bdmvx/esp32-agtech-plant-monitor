@@ -1,5 +1,42 @@
 #include "BME280.h"
 
+static esp_err_t bme280_read_calibration(bme280_t *dev)
+{
+    uint8_t reg1 = BME280_REG_CALIB_00;
+    uint8_t buf1[26] = {0};
+    esp_err_t err = i2c_master_transmit_receive(dev->i2c_dev, &reg1, 1, buf1, sizeof(buf1), 1000);
+    if (err != ESP_OK) return err; 
+
+    uint8_t reg2 = BME280_REG_CALIB_26;
+    uint8_t buf2[7]={0};
+    err = i2c_master_transmit_receive(dev->i2c_dev, &reg2, 1, buf2, sizeof(buf2), 1000);
+    if(err!=ESP_OK) return err;
+
+    dev->calib.dig_T1 = (uint16_t)((buf1[1]<< 8) | buf1[0]);
+    dev->calib.dig_T2 = (int16_t)((buf1[3]<< 8) | buf1[2]);
+    dev->calib.dig_T3 = (int16_t)((buf1[5]<< 8) | buf1[4]);
+
+    dev->calib.dig_P1 = (uint16_t)((buf1[7]<< 8) | buf1[6]);
+    dev->calib.dig_P2 = (int16_t)((buf1[9]<< 8) | buf1[8]);
+    dev->calib.dig_P3 = (int16_t)((buf1[11]<< 8) | buf1[10]);
+    dev->calib.dig_P4 = (int16_t)((buf1[13]<< 8) | buf1[12]);
+    dev->calib.dig_P5 = (int16_t)((buf1[15]<< 8) | buf1[14]);
+    dev->calib.dig_P6 = (int16_t)((buf1[17]<< 8) | buf1[16]);
+    dev->calib.dig_P7 = (int16_t)((buf1[19]<< 8) | buf1[18]);
+    dev->calib.dig_P8 = (int16_t)((buf1[21]<< 8) | buf1[20]);
+    dev->calib.dig_P9 = (int16_t)((buf1[23]<< 8) | buf1[22]);
+
+    dev->calib.dig_H1 = buf1[25];
+    dev->calib.dig_H2 = (int16_t)((buf2[1]<< 8) | buf2[0]);
+    dev->calib.dig_H3 = buf2[2];
+    dev->calib.dig_H4 = (int16_t)((buf2[3]<< 4) | (buf2[4] & 0x0F));
+    dev->calib.dig_H5 = (int16_t)((buf2[5]<< 4) | (buf2[4]>>4));
+    dev->calib.dig_H6 = (int8_t)buf2[6];
+
+
+    return ESP_OK;
+}
+
 esp_err_t bme280_init(bme280_t *dev, i2c_master_bus_handle_t bus, uint8_t addr)
 {
     if (dev == NULL || bus ==NULL){
@@ -11,8 +48,12 @@ esp_err_t bme280_init(bme280_t *dev, i2c_master_bus_handle_t bus, uint8_t addr)
         .scl_speed_hz = 100000
     };
 
-    return i2c_master_bus_add_device(bus, &dev_cfg, &dev->i2c_dev);
+    esp_err_t err = i2c_master_bus_add_device(bus, &dev_cfg, &dev->i2c_dev);
+    if(err!=ESP_OK){
+        return err;
+    }
 
+    return bme280_read_calibration(dev);
 }
 esp_err_t bme280_read_id(bme280_t *dev, uint8_t *chip_id)
 {
@@ -23,3 +64,4 @@ esp_err_t bme280_read_id(bme280_t *dev, uint8_t *chip_id)
     uint8_t reg= BME280_REG_ID;
     return i2c_master_transmit_receive(dev->i2c_dev, &reg, 1, chip_id, 1, 1000);
 }
+
