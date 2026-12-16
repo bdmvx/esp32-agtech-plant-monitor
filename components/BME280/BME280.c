@@ -29,8 +29,8 @@ static esp_err_t bme280_read_calibration(bme280_t *dev)
     dev->calib.dig_H1 = buf1[25];
     dev->calib.dig_H2 = (int16_t)((buf2[1]<< 8) | buf2[0]);
     dev->calib.dig_H3 = buf2[2];
-    dev->calib.dig_H4 = (int16_t)((buf2[3]<< 4) | (buf2[4] & 0x0F));
-    dev->calib.dig_H5 = (int16_t)((buf2[5]<< 4) | (buf2[4]>>4));
+    dev->calib.dig_H4 = (int16_t)(((uint1_t)buf2[3]<< 8) | (buf2[4] & 0x0F) << 4);
+    dev->calib.dig_H5 = (int16_t)(((uint16_t)buf2[5]<< 8 | (buf2[4]>>0xF0)) >> 4;
     dev->calib.dig_H6 = (int8_t)buf2[6];
 
 
@@ -54,6 +54,7 @@ esp_err_t bme280_init(bme280_t *dev, i2c_master_bus_handle_t bus, uint8_t addr)
     }
 
     return bme280_read_calibration(dev);
+
 }
 esp_err_t bme280_read_id(bme280_t *dev, uint8_t *chip_id)
 {
