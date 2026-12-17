@@ -20,6 +20,18 @@
 
 #define BME280_CHIP_ID         0x60
 
+#define BME280_OSRS_SKIP       0x00
+#define BME280_OSRS_X1         0x01
+#define BME280_OSRS_X2         0x02
+#define BME280_OSRS_X4         0x03
+#define BME280_OSRS_X8         0x04
+#define BME280_OSRS_X16        0x05
+
+#define BME280_MODE_SLEEP      0x00
+#define BME280_MODE_FORCED     0x01
+#define BME280_MODE_NORMAL     0x03
+
+#define BME280_FILTER_OFF      0x00
 typedef struct{
         uint16_t dig_T1;
         int16_t dig_T2;
@@ -51,5 +63,5 @@ typedef struct {
 
 esp_err_t bme280_init(bme280_t *dev, i2c_master_bus_handle_t bus, uint8_t addr);
 esp_err_t bme280_read_id(bme280_t *dev, uint8_t *chip_id);
-
+esp_err_t bme280_set_config(bme280_t *dev);
 #endif

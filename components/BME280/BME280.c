@@ -29,12 +29,39 @@ static esp_err_t bme280_read_calibration(bme280_t *dev)
     dev->calib.dig_H1 = buf1[25];
     dev->calib.dig_H2 = (int16_t)((buf2[1]<< 8) | buf2[0]);
     dev->calib.dig_H3 = buf2[2];
-    dev->calib.dig_H4 = (int16_t)(((uint1_t)buf2[3]<< 8) | (buf2[4] & 0x0F) << 4);
-    dev->calib.dig_H5 = (int16_t)(((uint16_t)buf2[5]<< 8 | (buf2[4]>>0xF0)) >> 4;
+    dev->calib.dig_H4 = (int16_t)(((int8_t)buf2[3]*16)+(buf2[4]& 0x0F));
+    dev->calib.dig_H5 = (int16_t)(((int8_t)buf2[5] *16)+(buf2[4] >> 4));
     dev->calib.dig_H6 = (int8_t)buf2[6];
 
 
     return ESP_OK;
+}
+
+static esp_err_t bme280_write_register(bme280_t *dev, uint8_t reg, uint8_t value)
+{
+    uint8_t buf[2] = { reg, value };
+    return i2c_master_transmit(dev->i2c_dev, buf, sizeof(buf), 1000);
+}
+
+esp_err_t bme280_set_config(bme280_t *dev)
+{
+    if (dev==NULL){
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    //HUMIDITY 1X
+    esp_err_t err=bme280_write_register(dev, BME280_REG_CTRL_HUM, BME280_OSRS_X1);
+    if (err != ESP_OK) return err;
+
+    //IIR Filter Off
+    err= bme280_write_register(dev, BME280_REG_CONFIG, (BME280_FILTER_OFF << 2));
+    if (err != ESP_OK) return err;
+
+    //TEMPERATURE 1X, PRESSURE 1X, SLEEP MODE
+    uint8_t ctrl_meas = (BME280_OSRS_X1<<5) | 
+                        (BME280_OSRS_X1<<2) |
+                         BME280_MODE_SLEEP;
+    return bme280_write_register(dev, BME280_REG_CTRL_MEAS, ctrl_meas);
 }
 
 esp_err_t bme280_init(bme280_t *dev, i2c_master_bus_handle_t bus, uint8_t addr)
@@ -53,8 +80,12 @@ esp_err_t bme280_init(bme280_t *dev, i2c_master_bus_handle_t bus, uint8_t addr)
         return err;
     }
 
-    return bme280_read_calibration(dev);
+    err=bme280_read_calibration(dev);
+    if(err!=ESP_OK){
+        return err;
+    }
 
+    return bme280_set_config(dev);
 }
 esp_err_t bme280_read_id(bme280_t *dev, uint8_t *chip_id)
 {
